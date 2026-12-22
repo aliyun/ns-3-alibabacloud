@@ -731,19 +731,28 @@ void RdmaHw::PktSent(Ptr<RdmaQueuePair> qp, Ptr<Packet> pkt, Time interframeGap)
 }
 
 void RdmaHw::UpdateNextAvail(Ptr<RdmaQueuePair> qp, Time interframeGap, uint32_t pkt_size){
-	Time sendingTime;
+	// the gap runs from the packet's exact start (set by the device) instead of the whole ns,
+	// so a qp paced at the line rate stays in step with the device and the pacing rate is exact
+	uint64_t gap;
 	if (m_rateBound)
-		sendingTime = interframeGap + qp->m_rate.CalculateBytesTxTime(pkt_size);
+		gap = qp->m_rate.CalculateBytesTxFs(pkt_size);
 	else
-		sendingTime = interframeGap + qp->m_max_rate.CalculateBytesTxTime(pkt_size);
-	qp->m_nextAvail = Simulator::Now() + sendingTime;
+		gap = qp->m_max_rate.CalculateBytesTxFs(pkt_size);
+	int64_t end = qp->m_txStartFs + interframeGap.GetNanoSeconds() * 1000000 + (int64_t)gap;
+	qp->m_txRemFs = end % 1000000;
+	qp->m_nextAvail = NanoSeconds(end / 1000000);
 }
 
 void RdmaHw::ChangeRate(Ptr<RdmaQueuePair> qp, DataRate new_rate){
 	#if 1
-	Time sendingTime = qp->m_rate.CalculateBytesTxTime(qp->lastPktSize);
-	Time new_sendintTime = new_rate.CalculateBytesTxTime(qp->lastPktSize);
-	qp->m_nextAvail = qp->m_nextAvail + new_sendintTime - sendingTime;
+	// move the end of the last packet's gap by the exact difference (fs), keeping the carry;
+	// a time before 0 means the same as 0 (the qp is available now)
+	int64_t end = qp->m_nextAvail.GetNanoSeconds() * 1000000 + qp->m_txRemFs
+		+ (int64_t)new_rate.CalculateBytesTxFs(qp->lastPktSize) - (int64_t)qp->m_rate.CalculateBytesTxFs(qp->lastPktSize);
+	if (end < 0)
+		end = 0;
+	qp->m_txRemFs = end % 1000000;
+	qp->m_nextAvail = NanoSeconds(end / 1000000);
 	// update nic's next avail event
 	uint32_t nic_idx = GetNicIdxOfQp(qp);
 	m_nic[nic_idx].dev->UpdateNextAvail(qp->m_nextAvail);

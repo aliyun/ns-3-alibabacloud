@@ -314,7 +314,9 @@ namespace ns3 {
 				m_rdmaUpdateTxBytes(m_ifIndex, p->GetSize());
 				// transmit
 				m_traceQpDequeue(p, lastQp);
+				m_txNotBeforeFs = lastQp->m_nextAvail.GetNanoSeconds() * 1000000 + lastQp->m_txRemFs;
 				TransmitStart(p);
+				lastQp->m_txStartFs = m_txStartFs;
 
 				// update for the next avail time
 				m_rdmaPktSent(lastQp, p, m_tInterframeGap);
@@ -392,7 +394,9 @@ namespace ns3 {
 			m_rdmaUpdateTxBytes(m_ifIndex, p->GetSize());
 			// transmit
 			m_traceQpDequeue(p, lastQp);
+			m_txNotBeforeFs = lastQp->m_nextAvail.GetNanoSeconds() * 1000000 + lastQp->m_txRemFs;
 			SwitchAsHostTransmitStart(p);
+			lastQp->m_txStartFs = m_txStartFs;
 
 			// update for the next avail time
 			m_rdmaPktSent(lastQp, p, m_tInterframeGap);
@@ -476,10 +480,10 @@ namespace ns3 {
 
 		if (m_receiveErrorModel && m_receiveErrorModel->IsCorrupt(packet))
 		{
-			// 
+
 			// If we have an error model and it indicates that it is time to lose a
 			// corrupted packet, don't forward this packet up, let it go.
-			//
+
 			m_phyRxDropTrace(packet);
 			return;
 		}
@@ -588,16 +592,33 @@ namespace ns3 {
         packet->PeekHeader(ch);
         m_rdmaSentCb(packet, ch);
     }
+	/**
+	 * the packet starts at its exact time: the end of the previous packet or of its qp's
+	 * pacing gap when that falls inside the current ns. Returns the time to the whole ns at which the
+	 * packet ends (its exact end rounded down), so the exact rate holds over any number of packets.
+	 * The qp's next pacing gap runs from the same exact start (copied to qp->m_txStartFs).
+	 */
+	Time QbbNetDevice::ExactTxTime(Ptr<Packet> p)
+	{
+		NS_ASSERT(Time::GetResolution() == Time::NS);
+		int64_t now = Simulator::Now().GetNanoSeconds() * 1000000;
+		m_txStartFs = std::max(now, std::max(m_txFreeFs, m_txNotBeforeFs));
+		m_txNotBeforeFs = 0;
+		int64_t end = m_txStartFs + (int64_t)m_bps.CalculateBytesTxFs(p->GetSize());
+		m_txFreeFs = end + m_tInterframeGap.GetNanoSeconds() * 1000000;
+		return NanoSeconds(end / 1000000) - Simulator::Now();
+	}
+
 	bool
 		QbbNetDevice::TransmitStart(Ptr<Packet> p)
 	{
 		NS_LOG_FUNCTION(this << p);
 		NS_LOG_LOGIC("UID is " << p->GetUid() << ")");
-		//
+
 		// This function is called to start the process of transmitting a packet.
 		// We need to tell the channel that we've started wiggling the wire and
 		// schedule an event that will be executed when the transmission is complete.
-		//
+
 		NS_ASSERT_MSG(m_txMachineState == READY, "Must be READY to transmit");
 		if(m_txMachineState == READY){
 			//std:://cout<<"must be ready to transmit\n";
@@ -605,7 +626,7 @@ namespace ns3 {
 		m_txMachineState = BUSY;
 		m_currentPkt = p;
 		m_phyTxBeginTrace(m_currentPkt);
-		Time txTime = m_bps.CalculateBytesTxTime(p->GetSize());
+		Time txTime = ExactTxTime(p);
         //添加当前qp所要发送的最后一个packet txtime后回调 根据mtu
         //根据qpindex
         // 添加一个回调
@@ -643,11 +664,11 @@ namespace ns3 {
 	bool QbbNetDevice::SwitchAsHostTransmitStart(Ptr<Packet> p) {
 		NS_LOG_FUNCTION(this << p);
 		NS_LOG_LOGIC("UID is " << p->GetUid() << ")");
-		//
+
 		// This function is called to start the process of transmitting a packet.
 		// We need to tell the channel that we've started wiggling the wire and
 		// schedule an event that will be executed when the transmission is complete.
-		//
+
 		NS_ASSERT_MSG(m_txMachineState == READY, "Must be READY to transmit");
 		if(m_txMachineState == READY){
 			//std:://cout<<"must be ready to transmit\n";
@@ -655,7 +676,7 @@ namespace ns3 {
 		m_txMachineState = BUSY;
 		m_currentPkt = p;
 		m_phyTxBeginTrace(m_currentPkt);
-		Time txTime = m_bps.CalculateBytesTxTime(p->GetSize());
+		Time txTime = ExactTxTime(p);
 		if(m_rdmaEQ!=nullptr&&m_rdmaEQ->m_qpGrp!=nullptr && m_node->GetNodeType() == 2){
 			// int qIndex = m_rdmaEQ->GetNextQindex(m_paused);
 			// if(qIndex != -1024) {

@@ -284,6 +284,14 @@ Time DataRate::CalculateBitsTxTime (uint32_t bits) const
   return Seconds (bits) / m_bps;
 }
 
+uint64_t DataRate::CalculateBytesTxFs (uint32_t bytes) const
+{
+  NS_LOG_FUNCTION (this << bytes);
+  unsigned __int128 fs = (unsigned __int128) bytes * 8 * 1000000000000000ULL / m_bps;
+  NS_ASSERT (fs <= UINT64_MAX);
+  return (uint64_t) fs;
+}
+
 uint64_t DataRate::GetBitRate () const
 {
   NS_LOG_FUNCTION (this);
