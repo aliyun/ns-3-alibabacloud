@@ -3,6 +3,7 @@
 
 #include <unordered_map>
 #include <ns3/node.h>
+#include <ns3/random-variable-stream.h>
 
 namespace ns3 {
 
@@ -59,6 +60,9 @@ public:
 	uint32_t ingress_bytes[pCnt][qCnt];
 	uint32_t paused[pCnt][qCnt];
 	uint64_t egress_bytes[pCnt][qCnt];
+
+	// one RNG stream per switch for ECN marking: a shared or per-call stream makes marking depend on thread order
+	Ptr<UniformRandomVariable> m_ecnRng;
 };
 
 } /* namespace ns3 */
