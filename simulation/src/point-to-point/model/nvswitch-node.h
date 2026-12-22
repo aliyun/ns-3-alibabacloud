@@ -31,6 +31,8 @@ protected:
 private:
 	int GetOutDev(Ptr<const Packet>, CustomHeader &ch);
 	void SendToDev(Ptr<Packet>p, CustomHeader &ch);
+	void CheckAndSendPfc(uint32_t inDev, uint32_t qIndex);
+	void CheckAndSendResume(uint32_t inDev, uint32_t qIndex);
 	static uint32_t EcmpHash(const uint8_t* key, size_t len, uint32_t seed);
 
 public:
