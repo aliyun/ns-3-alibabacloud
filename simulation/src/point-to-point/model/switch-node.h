@@ -19,7 +19,6 @@ class SwitchNode : public Node{
 	std::set<uint32_t> active_ports;	// record active ports in switch
 
 	// monitor of PFC
-	uint32_t m_bytes[pCnt][pCnt][qCnt]; // m_bytes[inDev][outDev][qidx] is the bytes from inDev enqueued for outDev at qidx
 	
 	uint64_t m_txBytes[pCnt]; // counter of tx bytes
 
