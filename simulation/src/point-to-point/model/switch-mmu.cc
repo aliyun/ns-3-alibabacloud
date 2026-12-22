@@ -22,6 +22,7 @@ namespace ns3 {
 	}
 
 	SwitchMmu::SwitchMmu(void){
+		m_ecnRng = CreateObject<UniformRandomVariable>();
 		buffer_size = 12 * 1024 * 1024;
 		reserve = 4 * 1024;
 		resume_offset = 3 * 1024;
@@ -103,7 +104,7 @@ namespace ns3 {
 			return true;
 		if (egress_bytes[ifindex][qIndex] > kmin[ifindex]){
 			double p = pmax[ifindex] * double(egress_bytes[ifindex][qIndex] - kmin[ifindex]) / (kmax[ifindex] - kmin[ifindex]);
-			if (UniformVariable(0, 1).GetValue() < p)
+			if (m_ecnRng->GetValue(0, 1) < p)
 				return true;
 		}
 		return false;
