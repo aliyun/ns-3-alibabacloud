@@ -169,6 +169,11 @@ protected:
   bool m_dynamicth;
   uint32_t m_pausetime;	//< Time for each Pause
   bool m_paused[qCnt];	//< Whether a queue paused
+  // exact times in fs; events still fire at whole ns (the exact time rounded down)
+  int64_t m_txFreeFs = 0;	//< end of the current transmission
+  int64_t m_txStartFs = 0;	//< start of the current transmission
+  int64_t m_txNotBeforeFs = 0;	//< exact time the qp of the next packet becomes available
+  Time ExactTxTime(Ptr<Packet> p);
   
   uint32_t nvls_enable;
 

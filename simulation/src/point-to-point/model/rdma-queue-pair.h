@@ -29,6 +29,9 @@ public:
 	Time m_nextAvail;	//< Soonest time of next send
 	uint32_t wp; // current window of packets
 	uint32_t lastPktSize;
+	// exact (fs) start of the last packet sent, and how far the exact end of the pacing gap lies past m_nextAvail
+	int64_t m_txStartFs = 0;
+	uint32_t m_txRemFs = 0;
 	Callback<void> m_notifyAppFinish;
 	Callback<void> m_notifyAppSent;
 	/******************************

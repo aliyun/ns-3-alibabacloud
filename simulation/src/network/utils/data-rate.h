@@ -1,22 +1,22 @@
 /* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
-//
+
 // Copyright (c) 2006 Georgia Tech Research Corporation
-//
+
 // This program is free software; you can redistribute it and/or modify
 // it under the terms of the GNU General Public License version 2 as
 // published by the Free Software Foundation;
-//
+
 // This program is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
-//
+
 // You should have received a copy of the GNU General Public License
 // along with this program; if not, write to the Free Software
 // Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
-//
+
 // Author: Rajib Bhattacharjea<raj.b@gatech.edu>
-//
+
 
 #ifndef DATA_RATE_H
 #define DATA_RATE_H
@@ -246,6 +246,16 @@ public:
    * \return The transmission time for the number of bits specified
    */
   Time CalculateBitsTxTime (uint32_t bits) const;
+
+  /**
+   * \brief Calculate transmission time in femtoseconds, rounded down
+   *
+   * CalculateBytesTxTime rounds every packet down to whole nanoseconds, which makes a
+   * sender faster than its rate (4148 bytes at 400 Gb/s: 82.96 ns -> 82 ns).
+   * \param bytes The number of bytes (not bits) for which to calculate
+   * \return The transmission time in femtoseconds
+   */
+  uint64_t CalculateBytesTxFs (uint32_t bytes) const;
 
   /**
    * Get the underlying bitrate
