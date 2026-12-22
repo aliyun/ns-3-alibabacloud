@@ -33,10 +33,6 @@ NVSwitchNode::NVSwitchNode(){
 	m_ecmpSeed = m_id;
 	m_node_type = 2;
 	m_mmu = CreateObject<SwitchMmu>();
-	for (uint32_t i = 0; i < pCnt; i++)
-		for (uint32_t j = 0; j < pCnt; j++)
-			for (uint32_t k = 0; k < qCnt; k++)
-				m_bytes[i][j][k] = 0;
 	for (uint32_t i = 0; i < pCnt; i++){
 		m_txBytes[i] = 0;
 		last_txBytes[i] = 0;
@@ -103,7 +99,6 @@ void NVSwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				return; // Drop
 			}
 		}
-		m_bytes[inDev][idx][qIndex] += p->GetSize();
 		m_devices[idx]->SwitchSend(qIndex, p, ch);
 	}else
 	{
@@ -175,7 +170,6 @@ void NVSwitchNode::SwitchNotifyDequeue(uint32_t ifIndex, uint32_t qIndex, Ptr<Pa
 		uint32_t inDev = t.GetFlowId();
 		m_mmu->RemoveFromIngressAdmission(inDev, qIndex, p->GetSize());
 		m_mmu->RemoveFromEgressAdmission(ifIndex, qIndex, p->GetSize());
-		m_bytes[inDev][ifIndex][qIndex] -= p->GetSize();
 	}
 	m_txBytes[ifIndex] += p->GetSize();
 	m_lastPktSize[ifIndex] = p->GetSize();
