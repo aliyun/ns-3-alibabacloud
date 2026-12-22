@@ -392,7 +392,7 @@ int RdmaHw::SendPacketComplete(Ptr<Packet> p, CustomHeader &ch)
 {
 	uint16_t qIndex = ch.udp.pg;
 	uint16_t port = ch.udp.sport;
-	uint32_t seq = ch.udp.seq;
+	uint64_t seq = ch.udp.seq;
 	// uint8_t cnp = (ch.flags >> qbbHeader::FLAG_CNP) & 1;
 	// int i;
 	Ptr<RdmaQueuePair> qp = GetQp(ch.dip, port, qIndex);
@@ -400,8 +400,11 @@ int RdmaHw::SendPacketComplete(Ptr<Packet> p, CustomHeader &ch)
 	{
 		return 0;
 	}
-	uint32_t nic_idx = GetNicIdxOfQp(qp);
-	Ptr<QbbNetDevice> dev = m_nic[nic_idx].dev;
+	// the flow has been sent once its last packet has left the NIC (packets are cut at m_mtu)
+	if (seq + m_mtu < qp->m_size)
+	{
+		return 0;
+	}
 	SendComplete(qp);
 	// FIX(plan06): C4 returns explicitly after SendComplete to avoid undefined
 	// behavior at the stack-trace exit path / C4 在 gdb 栈显示的退出路径上显式返回，避免非 void 函数未返回的未定义行为。
