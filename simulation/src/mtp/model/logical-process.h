@@ -115,6 +115,12 @@ private:
 
   std::map<uint32_t, std::vector<std::tuple<uint64_t, uint32_t, uint32_t, Scheduler::Event>>>
       m_mailbox; // event message mail box
+  // m_mailbox holds the channel neighbours only, made before the run and never changed during it (each
+  // vector is filled by its sender's thread alone). Events from LPs that are not neighbours (e.g. a flow's completion
+  // sent to its receiver host) go here, under a lock: inserting their keys into m_mailbox while other threads did the
+  // same corrupted the map (a thread looping for ever in ReceiveMessages).
+  std::map<uint32_t, std::vector<std::tuple<uint64_t, uint32_t, uint32_t, Scheduler::Event>>>
+      m_farMailbox;
   std::chrono::nanoseconds::rep m_executionTime;
 };
 

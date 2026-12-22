@@ -8,10 +8,14 @@
 #include "ns3/simulator.h"
 
 #include <algorithm>
+#include <mutex>
 
 namespace ns3 {
 
 NS_LOG_COMPONENT_DEFINE ("LogicalProcess");
+
+// guards every LP's m_farMailbox (events between LPs that are not channel neighbours, which are rare)
+static std::mutex g_farMailboxMutex;
 
 LogicalProcess::LogicalProcess ()
 {
@@ -127,9 +131,14 @@ LogicalProcess::ReceiveMessages ()
   NS_LOG_FUNCTION (this);
 
   m_pendingEventCount = 0;
-  for (auto &item : m_mailbox)
+  // both mailboxes in ascending sender order (their keys are disjoint), the order of the former single map;
+  // no thread sends during this stage
+  auto near = m_mailbox.begin ();
+  auto far = m_farMailbox.begin ();
+  while (near != m_mailbox.end () || far != m_farMailbox.end ())
     {
-      auto &queue = item.second;
+      bool fromNear = far == m_farMailbox.end () || (near != m_mailbox.end () && near->first < far->first);
+      auto &queue = fromNear ? (near++)->second : (far++)->second;
       std::sort (queue.begin (), queue.end (), std::greater<> ());
       while (!queue.empty ())
         {
@@ -222,8 +231,17 @@ LogicalProcess::ScheduleWithContext (LogicalProcess *remote, const uint32_t cont
   else
     {
       ev.key.m_uid = EventId::UID::INVALID;
-      remote->m_mailbox[m_systemId].push_back (
-          std::make_tuple (m_currentTs, m_systemId, m_uid, ev));
+      auto item = remote->m_mailbox.find (m_systemId);  // neighbours, keys made before the run
+      if (item != remote->m_mailbox.end ())
+        {
+          item->second.push_back (std::make_tuple (m_currentTs, m_systemId, m_uid, ev));
+        }
+      else
+        {
+          std::lock_guard<std::mutex> lock (g_farMailboxMutex);
+          remote->m_farMailbox[m_systemId].push_back (
+              std::make_tuple (m_currentTs, m_systemId, m_uid, ev));
+        }
     }
 }
 
